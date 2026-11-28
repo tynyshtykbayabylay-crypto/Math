@@ -23,46 +23,44 @@ def eq(s,y,color=NAVY):
     m=MathTex(s,font_size=48,color=color)
     if m.width>7.2:m.scale_to_fit_width(7.2)
     return m.move_to(UP*y)
-class CylinderLesson(Scene):
+class CylinderLesson(ThreeDScene):
     def construct(self):
-        self.play(Write(txt(W[0],6.2,54)))
+        self.set_camera_orientation(phi=65*DEGREES,theta=-45*DEGREES)
+        title=txt(W[0],6.2,54)
         prompt=VGroup(*[txt(W[i],5.2-(i-1)*.65) for i in range(1,4)])
-        self.play(Write(prompt),run_time=2)
+        self.add_fixed_in_frame_mobjects(title,prompt)
+        self.play(Write(title),Write(prompt))
         self.wait(4)
-        top=Ellipse(width=3.4,height=.9,color=AZURE).move_to(UP*2.8)
-        bottom=top.copy().shift(DOWN*3)
-        sides=VGroup(*[Line(top.get_center()+RIGHT*x,bottom.get_center()+RIGHT*x,color=AZURE) for x in [-1.7,1.7]])
-        body=Polygon(top.get_left(),top.get_right(),bottom.get_right(),bottom.get_left(),stroke_width=0,fill_color=AZURE,fill_opacity=.25)
-        rad=Line(top.get_center(),top.get_right(),color=GOLD)
-        ht=Line(top.get_right(),bottom.get_right(),color=EMERALD)
-        rl=MathTex("r=4",font_size=34,color=GOLD).next_to(rad,UP,buff=.12)
-        hl=MathTex("h=7",font_size=34,color=EMERALD).next_to(ht,RIGHT,buff=.15)
-        shade=VGroup(*[Line(top.get_center()+RIGHT*x,bottom.get_center()+RIGHT*x,stroke_width=4,color=interpolate_color(ManimColor("#173B70"),ManimColor("#C5E5FF"),1-abs(x)/1.7)) for x in np.linspace(-1.65,1.65,65)])
-        self.play(FadeIn(shade),Create(top),Create(bottom),Create(sides),Create(rad),Create(ht),Write(rl),Write(hl))
-        self.wait(2)
-        steps=[
-        (W[4],r"S_0=\pi r^2",r"S_0=\pi\cdot4^2=16\pi"),
-        (W[5],r"S_b=2\pi rh",r"S_b=2\pi\cdot4\cdot7=56\pi"),
-        (W[6],r"S=S_b+2S_0",r"S=56\pi+32\pi=88\pi"),
-        (W[7],r"V=S_0h",r"V=16\pi\cdot7=112\pi")]
+        # Keep the model in the upper half of the projected frame.
+        shift=self.camera.rotation_matrix.T @ np.array([0,1.6,0]) if hasattr(self.camera,"rotation_matrix") else np.array([0,0,1.6])
+        model=Cylinder(radius=1.35,height=2.36,direction=OUT,show_ends=False,resolution=(24,48),fill_color=AZURE,fill_opacity=.72,stroke_width=.15)
+        top=Surface(lambda u,v: np.array([u*np.cos(v),u*np.sin(v),1.18]),u_range=[0,1.35],v_range=[0,TAU],resolution=(8,48),fill_color=AZURE,fill_opacity=.9,stroke_width=0)
+        bottom=top.copy().shift(IN*2.36)
+        radius=Line3D(start=[0,0,1.19],end=[1.35,0,1.19],color=GOLD,thickness=.035)
+        height=Line3D(start=[1.55,0,-1.18],end=[1.55,0,1.18],color=EMERALD,thickness=.035)
+        solid=VGroup(model,top,bottom,radius,height).shift(shift)
+        self.play(FadeIn(solid))
+        labels=eq(r"r=4\,\mathrm{cm},\quad h=7\,\mathrm{cm}",-.65)
+        self.add_fixed_in_frame_mobjects(labels)
+        self.play(Write(labels))
+        self.play(Rotate(solid,angle=TAU,axis=OUT,about_point=shift),run_time=4,rate_func=linear)
+        steps=[(W[4],r"S_0=\pi r^2",r"S_0=\pi\cdot4^2=16\pi"),(W[5],r"S_b=2\pi rh",r"S_b=2\pi\cdot4\cdot7=56\pi"),(W[6],r"S=S_b+2S_0",r"S=56\pi+32\pi=88\pi"),(W[7],r"V=S_0h",r"V=16\pi\cdot7=112\pi")]
         previous=None
         for i,(label,formula,calc) in enumerate(steps):
-            if previous:self.play(FadeOut(previous))
-            self.play(top.animate.set_fill(GOLD if i==0 else AZURE,opacity=.5 if i in [0,2,3] else 0),bottom.animate.set_fill(AZURE,opacity=.5 if i in [2,3] else 0),rad.animate.set_color(GOLD),ht.animate.set_color(EMERALD),run_time=.6)
-            if i==1:self.play(FadeIn(body),Indicate(rad),Indicate(ht))
-            elif i==2:self.play(Indicate(top),Indicate(bottom),Indicate(sides))
-            elif i==3:self.play(body.animate.set_fill(EMERALD,opacity=.5),Indicate(ht))
-            else:self.play(Indicate(rad))
-            title=txt(label,-1.5,40)
-            a=eq(formula,-2.5)
-            b=eq(calc,-3.5,GOLD)
-            self.play(Write(title),Write(a),run_time=1.6)
-            self.play(Write(b),run_time=1.8)
+            if previous is not None:self.play(FadeOut(previous))
+            self.play(top.animate.set_fill(GOLD if i in [0,2] else AZURE,opacity=.9),bottom.animate.set_fill(GOLD if i==2 else AZURE,opacity=.9),model.animate.set_fill(GOLD if i in [1,2] else EMERALD if i==3 else AZURE,opacity=.8),run_time=.8)
+            a=txt(label,-1.7,40)
+            b=eq(formula,-2.8)
+            d=eq(calc,-3.9,GOLD)
+            previous=VGroup(a,b,d)
+            self.add_fixed_in_frame_mobjects(a,b,d)
+            self.play(Write(a),Write(b),run_time=1.6)
+            self.play(Write(d),Rotate(solid,angle=PI/2,axis=OUT,about_point=shift),run_time=2)
             self.wait(3)
-            previous=VGroup(title,a,b)
         self.play(FadeOut(previous))
-        ans=VGroup(txt(W[8],-1.3,42,GOLD),eq(r"S_0=16\pi,\quad S_b=56\pi",-2.3),eq(r"S=88\pi,\quad V=112\pi",-3.3))
-        self.play(Write(ans),run_time=2)
+        ans=VGroup(txt(W[8],-1.7,42,GOLD),eq(r"S_0=16\pi,\quad S_b=56\pi",-2.8),eq(r"S=88\pi,\quad V=112\pi",-3.9))
+        self.add_fixed_in_frame_mobjects(ans)
+        self.play(Write(ans))
         self.wait(4)
 class RadicalLesson(Scene):
     def construct(self):
