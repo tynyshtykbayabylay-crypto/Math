@@ -1,0 +1,36 @@
+name: Render lesson shorts
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - lessons.py
+      - .github/workflows/lessons.yml
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [kk, ru, en]
+    env:
+      VIDEO_LANG: ${{ matrix.lang }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libcairo2-dev libpango1.0-dev pkg-config texlive-latex-extra texlive-fonts-recommended dvisvgm fonts-dejavu
+      - run: pip install -r requirements.txt
+      - run: manim --disable_caching -qh -r 1080,1920 lessons.py CylinderLesson RadicalLesson
+      - run: |
+          mkdir -p output
+          for scene in CylinderLesson RadicalLesson; do
+            ffmpeg -y -i "$(find media/videos -name "$scene.mp4" -print -quit)" -c:v libx264 -pix_fmt yuv420p -movflags +faststart "output/${scene}_${VIDEO_LANG}.mp4"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shorts-${{ matrix.lang }}
+          path: output/
