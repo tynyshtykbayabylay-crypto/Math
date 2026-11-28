@@ -1,0 +1,26 @@
+name: Render demo
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - studio.py
+      - .github/workflows/render.yml
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libcairo2-dev libpango1.0-dev pkg-config texlive-latex-extra texlive-fonts-recommended dvisvgm
+      - run: pip install -r requirements.txt
+      - run: manim --disable_caching -qh -r 1080,1920 studio.py Demo
+      - run: mkdir -p output && ffmpeg -y -i "$(find media/videos -name Demo.mp4 -print -quit)" -c:v libx264 -pix_fmt yuv420p -movflags +faststart output/demo.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-video
+          path: output/
