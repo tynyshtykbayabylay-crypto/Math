@@ -7,27 +7,74 @@ config.frame_height=128/9
 config.frame_rate=30
 config.background_color="#101C35"
 LANG=os.getenv("VIDEO_LANG","en")
-WORDS={"en":["Cylinder","Find the surface area and volume","Answer","Solve the inequality"],"ru":["Цилиндр","Найдите площадь и объём","Ответ","Решите неравенство"],"kk":["Цилиндр","Ауданын және көлемін табыңыз","Жауабы","Теңсіздікті шешіңіз"]}[LANG]
-def line(s,y,color=WHITE):
-    m=MathTex(s,font_size=52,color=color)
-    if m.width>7: m.scale_to_fit_width(7)
-    return m.move_to([0,y,0])
+W={
+"kk":["Цилиндр","Радиусы 4 см, биіктігі 7 см.","Табан, бүйір және толық бет","аудандарын, көлемін табыңыз.","Табан ауданы","Бүйір бет ауданы","Толық бет ауданы","Көлем","Жауабы","Теңсіздікті шешіңіз","Мүмкін мәндер жиыны","Шеткі нүктелер","Аралықта түбір оң","Шешімдер жиыны"],
+"ru":["Цилиндр","Радиус 4 см, высота 7 см.","Найдите площади основания, боковой","и полной поверхности, объём.","Площадь основания","Боковая поверхность","Полная поверхность","Объём","Ответ","Решите неравенство","Область допустимых значений","Граничные точки","Внутри интервала корень положителен","Множество решений"],
+"en":["Cylinder","Radius 4 cm, height 7 cm.","Find the base, lateral and total","surface areas and the volume.","Base area","Lateral surface area","Total surface area","Volume","Answer","Solve the inequality","Domain","Endpoints","Inside the interval the root is positive","Solution set"]}[LANG]
+def txt(s,y,size=36,color=WHITE):
+    m=Text(s,font_size=size,color=color,font="DejaVu Sans")
+    if m.width>7.2:m.scale_to_fit_width(7.2)
+    return m.move_to(UP*y)
+def eq(s,y,color=WHITE):
+    m=MathTex(s,font_size=48,color=color)
+    if m.width>7.2:m.scale_to_fit_width(7.2)
+    return m.move_to(UP*y)
 class CylinderLesson(Scene):
     def construct(self):
-        self.play(Write(Text(WORDS[0],font_size=52).to_edge(UP)))
-        top=Ellipse(width=3,height=.8,color=BLUE).move_to(UP*3.8)
-        bottom=top.copy().shift(DOWN*2.5)
-        sides=VGroup(*[Line(top.get_center()+RIGHT*x,bottom.get_center()+RIGHT*x,color=BLUE) for x in [-1.5,1.5]])
-        self.play(Create(top),Create(bottom),Create(sides))
-        self.play(Write(line(r"r=4,\quad h=7",.6)))
-        for i,s in enumerate([r"S_0=\pi\cdot4^2=16\pi",r"S_b=2\pi\cdot4\cdot7=56\pi",r"S=56\pi+32\pi=88\pi",r"V=16\pi\cdot7=112\pi"]):
-            self.play(Write(line(s,-.7-i*1.3,YELLOW if i==3 else WHITE)),run_time=2)
-            self.wait(4)
-        self.wait(3)
+        self.play(Write(txt(W[0],6.2,54)))
+        prompt=VGroup(*[txt(W[i],5.2-(i-1)*.65) for i in range(1,4)])
+        self.play(Write(prompt),run_time=2)
+        self.wait(4)
+        top=Ellipse(width=3.4,height=.9,color=BLUE).move_to(UP*2.8)
+        bottom=top.copy().shift(DOWN*3)
+        sides=VGroup(*[Line(top.get_center()+RIGHT*x,bottom.get_center()+RIGHT*x,color=BLUE) for x in [-1.7,1.7]])
+        body=Polygon(top.get_left(),top.get_right(),bottom.get_right(),bottom.get_left(),stroke_width=0,fill_color=BLUE,fill_opacity=.25)
+        rad=Line(top.get_center(),top.get_right(),color=YELLOW)
+        ht=Line(top.get_right(),bottom.get_right(),color=GREEN)
+        rl=MathTex("r=4",font_size=34,color=YELLOW).next_to(rad,UP,buff=.12)
+        hl=MathTex("h=7",font_size=34,color=GREEN).next_to(ht,RIGHT,buff=.15)
+        self.play(Create(top),Create(bottom),Create(sides),Create(rad),Create(ht),Write(rl),Write(hl))
+        self.wait(2)
+        steps=[
+        (W[4],r"S_0=\pi r^2",r"S_0=\pi\cdot4^2=16\pi"),
+        (W[5],r"S_b=2\pi rh",r"S_b=2\pi\cdot4\cdot7=56\pi"),
+        (W[6],r"S=S_b+2S_0",r"S=56\pi+32\pi=88\pi"),
+        (W[7],r"V=S_0h",r"V=16\pi\cdot7=112\pi")]
+        previous=None
+        for i,(label,formula,calc) in enumerate(steps):
+            if previous:self.play(FadeOut(previous))
+            self.play(top.animate.set_fill(YELLOW if i==0 else BLUE,opacity=.5 if i in [0,2,3] else 0),bottom.animate.set_fill(BLUE,opacity=.5 if i in [2,3] else 0),rad.animate.set_color(YELLOW),ht.animate.set_color(GREEN),run_time=.6)
+            if i==1:self.play(FadeIn(body),Indicate(rad),Indicate(ht))
+            elif i==2:self.play(Indicate(top),Indicate(bottom),Indicate(sides))
+            elif i==3:self.play(body.animate.set_fill(GREEN,opacity=.5),Indicate(ht))
+            else:self.play(Indicate(rad))
+            title=txt(label,-1.5,40)
+            a=eq(formula,-2.5)
+            b=eq(calc,-3.5,YELLOW)
+            self.play(Write(title),Write(a),run_time=1.6)
+            self.play(Write(b),run_time=1.8)
+            self.wait(3)
+            previous=VGroup(title,a,b)
+        self.play(FadeOut(previous))
+        ans=VGroup(txt(W[8],-1.3,42,YELLOW),eq(r"S_0=16\pi,\quad S_b=56\pi",-2.3),eq(r"S=88\pi,\quad V=112\pi",-3.3))
+        self.play(Write(ans),run_time=2)
+        self.wait(4)
 class RadicalLesson(Scene):
     def construct(self):
-        self.play(Write(Text(WORDS[3],font_size=44).to_edge(UP)))
-        for i,s in enumerate([r"(x+1)\sqrt{9-x^2}\geq0",r"9-x^2\geq0",r"-3\leq x\leq3",r"x=\pm3\ \Rightarrow\ 0\geq0",r"-3<x<3:\quad x+1\geq0",r"x\geq-1",r"x\in\{-3\}\cup[-1,3]"]):
-            self.play(Write(line(s,4.7-i*1.5,YELLOW if i==6 else WHITE)),run_time=2)
-            self.wait(3)
+        self.play(Write(txt(W[9],6.2,48)),Write(eq(r"(x+1)\sqrt{9-x^2}\geq0",5.1)))
         self.wait(3)
+        self.play(Write(txt(W[10],4.1)),Write(eq(r"9-x^2\geq0\ \Rightarrow\ -3\leq x\leq3",3.2)))
+        axis=NumberLine(x_range=[-4,4,1],length=6.4,include_numbers=True,font_size=26).move_to(DOWN*3.7)
+        domain=Line(axis.n2p(-3),axis.n2p(3),color=BLUE,stroke_width=9)
+        self.play(Create(axis),Create(domain))
+        self.wait(2)
+        self.play(Write(txt(W[11],2.2)),Write(eq(r"x=\pm3\ \Rightarrow\ 0\geq0",1.4)))
+        dots=VGroup(*[Dot(axis.n2p(x),color=YELLOW) for x in [-3,3]])
+        self.play(FadeIn(dots))
+        self.wait(3)
+        self.play(Write(txt(W[12],.4,30)),Write(eq(r"-3<x<3:\quad x+1\geq0",-0.5)),Write(eq(r"x\geq-1",-1.3)))
+        self.wait(3)
+        segment=Line(axis.n2p(-1),axis.n2p(3),color=GREEN,stroke_width=10)
+        self.play(FadeOut(domain),Create(segment),FadeIn(Dot(axis.n2p(-1),color=GREEN)),dots[1].animate.set_color(GREEN))
+        self.play(Write(txt(W[13],-5,36)),Write(eq(r"x\in\{-3\}\cup[-1,3]",-6,YELLOW)))
+        self.wait(5)
