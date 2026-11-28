@@ -1,0 +1,32 @@
+name: Narrated cylinder
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/voice.yml
+      - voice_cylinder.py
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libcairo2-dev libpango1.0-dev pkg-config texlive-latex-extra texlive-fonts-recommended dvisvgm fonts-dejavu
+      - run: pip install -r requirements.txt edge-tts
+      - run: python voice_cylinder.py
+      - run: |
+          mkdir -p output
+          for lang in kk ru en; do
+            VIDEO_LANG=$lang manim --disable_caching -qh -r 1080,1920 --media_dir "media/$lang" lessons.py CylinderLesson
+            src=$(find "media/$lang" -name CylinderLesson.mp4 -print -quit)
+            ffmpeg -y -i "$src" -i "narration/cylinder_$lang.mp3" -map 0:v -map 1:a -c:v libx264 -pix_fmt yuv420p -c:a aac -af apad -shortest -movflags +faststart "output/cylinder_$lang.mp4"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: narrated-cylinder-preview
+          path: output/
